@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+name: wayblue-niri
+description: wayblue niri with key-only sshd
+base-image: ghcr.io/wayblueorg/niri
+image-version: latest # wayblue 只支持 latest
+
+modules:
+  # 基础镜像很可能已带 openssh-server；写出来表明依赖，已装时 dnf 会跳过
+  - type: dnf
+    install:
+      packages:
+        - openssh-server
+
+  # 把 files/system/ 下的内容复制到镜像根目录：files/system/etc/... → /etc/...
+  - type: files
+    files:
+      - source: system
+        destination: /
+
+  # 构建期执行 systemctl enable，相当于在镜像里预先建好服务的启用链接
+  - type: systemd
+    system:
+      enabled:
+        - sshd.service
+
+  # 把你的 cosign 公钥和验证策略装进镜像，来宾才能用 ostree-image-signed 验证这个镜像
+  - type: signing
