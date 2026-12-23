@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 name: wayblue-niri
-description: wayblue niri with key-only sshd, rootless antigravity-manager, Antigravity IDE and App (Hub)
+description: wayblue niri with key-only sshd, Antigravity IDE, App (Hub) and Antigravity Tools (manager)
 base-image: ghcr.io/wayblueorg/niri
 image-version: latest # wayblue 只支持 latest
 labels:
@@ -9,15 +9,18 @@ labels:
   org.opencontainers.image.revision: ${GITHUB_SHA}
 
 modules:
-  # 基础镜像很可能已带 openssh-server；写出来表明依赖，已装时 dnf 会跳过
   - type: dnf
     install:
       packages:
+        # 基础镜像很可能已带 openssh-server；写出来表明依赖，已装时 dnf 会跳过
         - openssh-server
+        # Antigravity Tools（antigravity-manager 桌面版），官方 release 的 RPM，按 URL 里的版本固定。
+        # 依赖 webkit2gtk4.1、gtk3、libayatana-appindicator-gtk3，dnf 会自动装上。
+        # 升级：改 URL 里的两处版本号（https://github.com/lbjlaq/Antigravity-Manager/releases）
+        - https://github.com/lbjlaq/Antigravity-Manager/releases/download/v5.0.8/Antigravity.Tools-5.0.8-1.x86_64.rpm
 
   # 把 files/system/ 下的内容复制到镜像根目录：files/system/etc/... → /etc/...
-  # antigravity-manager 全部由这一步带入：Quadlet (.kube + YAML)、firewalld 服务与 policy、linger 的 tmpfiles 规则
-  # 以及下面两个 tarball 应用的 .desktop 文件（files/system/usr/share/applications/）
+  # 包括 sshd 配置、authorized_keys，以及下面两个 tarball 应用的 .desktop 文件
   - type: files
     files:
       - source: system

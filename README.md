@@ -30,42 +30,13 @@ To rebase an existing atomic Fedora installation to the latest build:
 
 The `latest` tag will automatically point to the latest build. That build will still always use the Fedora version specified in `recipe.yml`, so you won't get accidentally updated to the next major version.
 
-## antigravity-manager
+## Antigravity Tools（antigravity-manager 桌面版）
 
-镜像里自带一个 rootless 的 [antigravity-manager](https://hub.docker.com/r/lbjlaq/antigravity-manager) 服务，以 neurath（UID 1000）身份运行，端口 8045。
+`recipes/recipe.yml` 的 `dnf` 模块按 URL 安装官方 release 里的 RPM，启动命令是 `antigravity-tools`，数据目录是 `~/.antigravity_tools`。用桌面版是因为切换账号时它会直接写入本机 Antigravity App 和 IDE 的登录状态（`state.vscdb` 和系统密钥环）。Docker 版只能做 API 网关，碰不到本机客户端。
 
-| 文件 | 作用 |
-|---|---|
-| `files/system/etc/containers/systemd/users/1000/antigravity-manager.kube` | Quadlet：生成 `systemctl --user` 服务 `antigravity-manager` |
-| `files/system/etc/containers/systemd/users/1000/antigravity-manager.yaml` | `podman kube play` 用的 Pod 和命名卷 `antigravity-manager-data` |
-| `files/system/usr/lib/firewalld/services/antigravity-manager.xml` | firewalld 服务定义：8045/tcp |
-| `files/system/usr/lib/firewalld/policies/antigravity-manager.xml` | 对所有 zone 放行该服务，不改 zone 文件 |
-| `files/system/usr/lib/tmpfiles.d/linger-neurath.conf` | 等同 `loginctl enable-linger neurath` |
+升级：改 URL 里的版本号，提交，然后执行 `gh workflow run build.yml`。manager 自带的更新写不了只读的 `/usr`，不会生效。
 
-密钥不进镜像。rebase 并重启后，以 neurath 身份创建一次 Secret（之后的更新、重启都会保留）：
-
-```bash
-umask 077
-$EDITOR /tmp/ag-secret.yaml
-```
-```yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: antigravity-manager
-type: Opaque
-stringData:
-  API_KEY: sk-...
-  WEB_PASSWORD: ...
-```
-```bash
-podman kube play /tmp/ag-secret.yaml && shred -u /tmp/ag-secret.yaml
-# 开机时 Secret 还不存在，服务会反复失败直到触发启动频率限制，先清掉失败状态
-systemctl --user reset-failed antigravity-manager
-systemctl --user restart antigravity-manager
-```
-
-改密钥：直接再执行一次 `podman kube play`，同名 Secret 会被覆盖，然后执行 `systemctl --user restart antigravity-manager`。
+请在 VM 的图形桌面里使用（Virtual Machine Manager）。桌面登录时 gnome-keyring 会解锁，manager 重启 App 或 IDE 时窗口也会出现在同一个桌面上。niri 没有系统托盘，所以托盘图标不显示，但不影响主窗口。
 
 ## Antigravity IDE 与 App（Hub）
 
