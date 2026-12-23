@@ -73,6 +73,12 @@ systemctl --user restart antigravity-manager
 
 升级：在 <https://antigravity.google/download/> 找到新的 Linux x64 tarball，执行 `curl -fsSLO <url> && sha256sum *.tar.gz`，把 `IDE_URL` 和 `IDE_SHA256` 改掉，提交，然后执行 `gh workflow run build.yml`。
 
+## Antigravity App（Hub）
+
+`files/scripts/antigravity-app.sh` 的做法和 IDE 一样：下载官方 tar.gz（固定 URL 和 sha256），解压到 `/usr/lib/antigravity-app`，安装 `/usr/bin/antigravity-app`、256px 图标（从 tarball 自带的 `icon.ico` 中提取）和 `.desktop` 文件。`.desktop` 文件注册了 `x-scheme-handler/antigravity`，用于浏览器登录后回调 App。
+
+App 内置的自动更新改不了 `/usr`，因此不会生效。升级方式和 IDE 一样：改 `APP_URL` 和 `APP_SHA256`，然后重新云编译。
+
 ## ISO
 
 If build on Fedora Atomic, you can generate an offline ISO with the instructions available [here](https://blue-build.org/how-to/generate-iso/#_top). These ISOs cannot unfortunately be distributed on GitHub for free due to large sizes, so for public projects something else has to be used for hosting.
