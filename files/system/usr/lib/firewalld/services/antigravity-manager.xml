@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <short>antigravity-manager</short>
+  <description>Antigravity Manager web UI and API (rootless podman, see antigravity-manager.kube)</description>
+  <port protocol="tcp" port="8045"/>
+</service>

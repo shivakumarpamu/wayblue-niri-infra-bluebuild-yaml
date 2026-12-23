@@ -30,6 +30,43 @@ To rebase an existing atomic Fedora installation to the latest build:
 
 The `latest` tag will automatically point to the latest build. That build will still always use the Fedora version specified in `recipe.yml`, so you won't get accidentally updated to the next major version.
 
+## antigravity-manager
+
+镜像里自带一个 rootless 的 [antigravity-manager](https://hub.docker.com/r/lbjlaq/antigravity-manager) 服务，以 neurath（UID 1000）身份运行，端口 8045。
+
+| 文件 | 作用 |
+|---|---|
+| `files/system/etc/containers/systemd/users/1000/antigravity-manager.kube` | Quadlet：生成 `systemctl --user` 服务 `antigravity-manager` |
+| `files/system/etc/containers/systemd/users/1000/antigravity-manager.yaml` | `podman kube play` 用的 Pod 和命名卷 `antigravity-manager-data` |
+| `files/system/usr/lib/firewalld/services/antigravity-manager.xml` | firewalld 服务定义：8045/tcp |
+| `files/system/usr/lib/firewalld/policies/antigravity-manager.xml` | 对所有 zone 放行该服务，不改 zone 文件 |
+| `files/system/usr/lib/tmpfiles.d/linger-neurath.conf` | 等同 `loginctl enable-linger neurath` |
+
+密钥不进镜像。rebase 并重启后，以 neurath 身份创建一次 Secret（之后的更新、重启都会保留）：
+
+```bash
+umask 077
+$EDITOR /tmp/ag-secret.yaml
+```
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: antigravity-manager
+type: Opaque
+stringData:
+  API_KEY: sk-...
+  WEB_PASSWORD: ...
+```
+```bash
+podman kube play /tmp/ag-secret.yaml && shred -u /tmp/ag-secret.yaml
+# 开机时 Secret 还不存在，服务会反复失败直到触发启动频率限制，先清掉失败状态
+systemctl --user reset-failed antigravity-manager
+systemctl --user restart antigravity-manager
+```
+
+改密钥：`podman secret rm antigravity-manager`，再重复上面的步骤（不用 reset-failed）。
+
 ## ISO
 
 If build on Fedora Atomic, you can generate an offline ISO with the instructions available [here](https://blue-build.org/how-to/generate-iso/#_top). These ISOs cannot unfortunately be distributed on GitHub for free due to large sizes, so for public projects something else has to be used for hosting.

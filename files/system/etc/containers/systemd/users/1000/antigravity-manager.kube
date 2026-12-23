@@ -1,0 +1,18 @@
+# rootless Quadlet，以 UID 1000（neurath）运行；systemd --user 里的服务名是 antigravity-manager
+# 密钥不在这里：首次部署后用 neurath 身份执行一次 podman kube play 创建 Secret "antigravity-manager"（见 README）
+[Unit]
+Description=Antigravity Manager (podman kube play)
+
+[Kube]
+# 相对路径以本文件所在目录为准
+Yaml=antigravity-manager.yaml
+# podman-auto-update.timer（wayblue 已全局启用）每天检查 :latest，有新版就拉取并重启本服务
+AutoUpdate=registry
+
+[Service]
+Restart=always
+# 镜像约 1.2 GB，本地没有缓存时首次拉取可能超过默认的 90 秒启动超时
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

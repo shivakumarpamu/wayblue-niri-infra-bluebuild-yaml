@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 name: wayblue-niri
-description: wayblue niri with key-only sshd
+description: wayblue niri with key-only sshd and rootless antigravity-manager
 base-image: ghcr.io/wayblueorg/niri
 image-version: latest # wayblue 只支持 latest
 
@@ -12,6 +12,7 @@ modules:
         - openssh-server
 
   # 把 files/system/ 下的内容复制到镜像根目录：files/system/etc/... → /etc/...
+  # antigravity-manager 全部由这一步带入：Quadlet (.kube + YAML)、firewalld 服务与 policy、linger 的 tmpfiles 规则
   - type: files
     files:
       - source: system
