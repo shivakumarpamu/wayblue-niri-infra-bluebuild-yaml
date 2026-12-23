@@ -1,8 +1,12 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 name: wayblue-niri
-description: wayblue niri with key-only sshd and rootless antigravity-manager
+description: wayblue niri with key-only sshd, rootless antigravity-manager, Antigravity IDE and App (Hub)
 base-image: ghcr.io/wayblueorg/niri
 image-version: latest # wayblue 只支持 latest
+labels:
+  # BlueBuild CLI 解析 recipe 时展开环境变量。GitHub Actions 里 GITHUB_SHA 是本次构建的完整 commit SHA。
+  # 在本地构建且没设这个变量时，值会原样保留为字面量 ${GITHUB_SHA}
+  org.opencontainers.image.revision: ${GITHUB_SHA}
 
 modules:
   # 基础镜像很可能已带 openssh-server；写出来表明依赖，已装时 dnf 会跳过
