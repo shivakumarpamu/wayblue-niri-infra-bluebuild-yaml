@@ -1,4 +1,2 @@
-# brise 的小鹤双拼用 luna_pinyin 词典（繁体），默认输出繁体。
-# switches 第 3 项是 simplification（[漢字, 汉字]），reset: 1 表示默认简体
 patch:
   switches/@2/reset: 1

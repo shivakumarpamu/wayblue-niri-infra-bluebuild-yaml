@@ -3,7 +3,6 @@ Name=Default
 Default Layout=us
 DefaultIM=rime
 
-# 只保留 rime：在 rime 里按 Shift 切换中英文，不需要再加 keyboard-us
 [Groups/0/Items/0]
 Name=rime
 Layout=

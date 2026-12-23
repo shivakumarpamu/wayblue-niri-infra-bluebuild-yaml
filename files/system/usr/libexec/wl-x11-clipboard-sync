@@ -1,20 +1,5 @@
 #!/usr/bin/python3
-"""Keep the Wayland clipboard and the X11 CLIPBOARD selection in sync (text or image).
-
-spice-vdagent shares the clipboard with the SPICE client on the host, but it only
-speaks X11. Under niri, X11 clients run on xwayland-satellite, which exchanges the
-clipboard with Wayland only while one of its own windows has keyboard focus.
-vdagent has no window, so it never sees what Wayland apps copy, and what it pastes
-never reaches them.
-
-wl-clipboard uses the data-control protocol, which works without focus. This
-bridge watches both sides and copies a change to the other side. The last value
-seen is remembered so a value copied by the bridge is not copied back.
-
-Only one type is carried per copy: text if the source offers text, otherwise the
-first image type vdagent understands. A copy that offers both (e.g. an office app
-copying cells) arrives as text only.
-"""
+"""Sync the Wayland clipboard with the X11 CLIPBOARD selection (text or image) for spice-vdagent."""
 import os
 import subprocess
 import sys

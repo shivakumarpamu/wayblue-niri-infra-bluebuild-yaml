@@ -2,74 +2,72 @@
 name: wayblue-niri
 description: wayblue niri with key-only sshd, Antigravity IDE, App (Hub) and Antigravity Tools (manager)
 base-image: ghcr.io/wayblueorg/niri
-image-version: latest # wayblue 只支持 latest
+image-version: latest
 labels:
-  # BlueBuild CLI 解析 recipe 时展开环境变量。GitHub Actions 里 GITHUB_SHA 是本次构建的完整 commit SHA。
-  # 在本地构建且没设这个变量时，值会原样保留为字面量 ${GITHUB_SHA}
   org.opencontainers.image.revision: ${GITHUB_SHA}
 
+stages:
+  # Mesa with -Dintel-virtio-experimental=true, same version as the base image
+  - name: mesa-nctx
+    from: ghcr.io/wayblueorg/niri:latest
+    modules:
+      - type: script
+        scripts:
+          - mesa-nctx-build.sh
+
 modules:
+  - type: copy
+    from: mesa-nctx
+    src: /out/
+    dest: /var/tmp/mesa-nctx/
+  - type: script
+    scripts:
+      - mesa-nctx-install.sh
+
   - type: dnf
     install:
       packages:
-        # 基础镜像很可能已带 openssh-server；写出来表明依赖，已装时 dnf 会跳过
         - openssh-server
-        # Antigravity Tools（antigravity-manager 桌面版），官方 release 的 RPM，按 URL 里的版本固定。
-        # 依赖 webkit2gtk4.1、gtk3、libayatana-appindicator-gtk3，dnf 会自动装上。
-        # 升级：改 URL 里的两处版本号（https://github.com/lbjlaq/Antigravity-Manager/releases）
         - https://github.com/lbjlaq/Antigravity-Manager/releases/download/v5.0.8/Antigravity.Tools-5.0.8-1.x86_64.rpm
-        # 输入法：Fcitx5 + Rime，小鹤双拼（方案来自 fcitx5-rime 依赖的 brise）。
-        # 弱依赖会带上 fcitx5-gtk、fcitx5-qt、fcitx5-configtool。
-        # 默认配置在 files/system/etc/xdg/fcitx5/profile 和 files/system/usr/share/rime-data/*.custom.yaml
         - fcitx5
         - fcitx5-rime
-        # 剪贴板桥（files/system/usr/libexec/wl-x11-clipboard-sync）用到的 X11 端工具
         - xclip
         - python3-xlib
 
-  # 把 files/system/ 下的内容复制到镜像根目录：files/system/etc/... → /etc/...
-  # 包括 sshd 配置、authorized_keys，以及下面两个 tarball 应用的 .desktop 文件
   - type: files
     files:
       - source: system
         destination: /
 
-  # 上游只提供 tarball 的应用。本地模块 modules/tarball-app/：下载、校验 sha256、装到 /usr/lib/<name>
-  # 升级：从 https://antigravity.google/download/ 取新的 Linux x64 tar.gz 地址，
-  # curl -fsSLO <url> && sha256sum *.tar.gz，改 url 和 sha256
   - type: tarball-app
     source: local
     apps:
-      - name: antigravity-ide # Antigravity IDE 2.10.0
+      - name: antigravity-ide
         url: https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.10.0-5643617398816768/linux-x64/Antigravity%20IDE.tar.gz
         sha256: f95d60362a342e7a19186825b4dde57d5031eb9d1c820519a967ed2fc824d09d
-        bin: bin/antigravity-ide # VS Code 的 CLI 包装脚本，用 readlink 找回安装目录
-        # Electron 在 Wayland 下默认不接输入法，要显式打开，并用 niri 支持的 text-input-v3
+        bin: bin/antigravity-ide
         args: [--enable-wayland-ime, --wayland-text-input-version=3]
         icon: resources/app/resources/linux/code.png
         icon-size: 1024
         ldd-check:
           - antigravity-ide
-      - name: antigravity-app # Antigravity App（Hub）2.43.0，language_server CL 1051015951
+      - name: antigravity-app
         url: https://storage.googleapis.com/antigravity-public/antigravity-hub/2.43.0-5263520628080640/linux-x64/Antigravity.tar.gz
         sha256: 33bbb3033bc1eb97157d122200b7a6bfdf0b5fc50e0e55c5a3eca4b197f3b1f6
         bin: antigravity-app
         args: [--enable-wayland-ime, --wayland-text-input-version=3]
-        icon: resources/app.asar.unpacked/icon.ico # tarball 不带 PNG，从 ICO 取 256px 帧
+        icon: resources/app.asar.unpacked/icon.ico
         icon-size: 256
         ldd-check:
           - antigravity-app
           - resources/bin/language_server
 
-  # 构建期执行 systemctl enable，相当于在镜像里预先建好服务的启用链接
   - type: systemd
     system:
       enabled:
         - sshd.service
     user:
       enabled:
-        # 让 SPICE 剪贴板（只认 X11）和 Wayland 程序互通
         - wl-x11-clipboard-sync.service
 
-  # 把你的 cosign 公钥和验证策略装进镜像，来宾才能用 ostree-image-signed 验证这个镜像
   - type: signing

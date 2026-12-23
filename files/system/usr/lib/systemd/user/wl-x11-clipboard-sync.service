@@ -1,10 +1,8 @@
 [Unit]
 Description=Sync Wayland clipboard (text, images) with X11 CLIPBOARD for spice-vdagent
-# 只在有 SPICE 通道的 VM 里运行
 ConditionPathExists=/dev/virtio-ports/com.redhat.spice.0
 PartOf=graphical-session.target
 After=graphical-session.target
-# 会话刚起来时 DISPLAY 可能还没导入，失败后一直重试
 StartLimitIntervalSec=0
 
 [Service]

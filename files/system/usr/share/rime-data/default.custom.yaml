@@ -1,4 +1,3 @@
-# 系统级 Rime 定制：用户目录 ~/.local/share/fcitx5/rime 里没有同名文件时生效
 patch:
   schema_list:
     - schema: double_pinyin_flypy
