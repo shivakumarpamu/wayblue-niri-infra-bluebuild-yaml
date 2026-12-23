@@ -73,12 +73,6 @@ systemctl --user restart antigravity-manager
 
 升级：在 <https://antigravity.google/download/> 找到新的 Linux x64 tarball，执行 `curl -fsSLO <url> && sha256sum *.tar.gz`，把 `IDE_URL` 和 `IDE_SHA256` 改掉，提交，然后执行 `gh workflow run build.yml`。
 
-Antigravity CLI（`agy`）不在镜像里，以 neurath 身份装在 `~/.local/bin`，它会自己更新：
-
-```bash
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
-
 ## ISO
 
 If build on Fedora Atomic, you can generate an offline ISO with the instructions available [here](https://blue-build.org/how-to/generate-iso/#_top). These ISOs cannot unfortunately be distributed on GitHub for free due to large sizes, so for public projects something else has to be used for hosting.
