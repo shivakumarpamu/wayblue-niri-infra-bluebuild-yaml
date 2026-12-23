@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Antigravity IDE - URL Handler
+Exec=/usr/bin/antigravity-ide --open-url %U
+Icon=antigravity-ide
+Type=Application
+NoDisplay=true
+StartupNotify=true
+Categories=Utility;TextEditor;Development;IDE;
+MimeType=x-scheme-handler/antigravity-ide;
+Keywords=antigravity;vscode;

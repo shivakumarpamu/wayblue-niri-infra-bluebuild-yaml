@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Antigravity App
+Exec=/usr/bin/antigravity-app %U
+Terminal=false
+Type=Application
+Icon=antigravity-app
+StartupWMClass=antigravity-app
+GenericName=Agentic Desktop Application
+Comment=Antigravity - Agentic Desktop Application
+MimeType=x-scheme-handler/antigravity;
+Categories=Development;

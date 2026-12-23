@@ -67,17 +67,13 @@ systemctl --user restart antigravity-manager
 
 改密钥：直接再执行一次 `podman kube play`，同名 Secret 会被覆盖，然后执行 `systemctl --user restart antigravity-manager`。
 
-## Antigravity IDE
+## Antigravity IDE 与 App（Hub）
 
-`files/scripts/antigravity-ide.sh` 在构建时下载官方 tarball（脚本里固定了 URL 和 sha256），解压到 `/usr/lib/antigravity-ide`，并安装 `/usr/bin/antigravity-ide`、图标和 `.desktop` 文件。
+两者上游都只提供 tarball。`recipes/recipe.yml` 里的 `tarball-app` 模块声明了每个应用的 `url`、`sha256`、启动程序和图标。执行逻辑在本地模块 `modules/tarball-app/tarball-app.sh`：下载、校验、解压到 `/usr/lib/<name>`，创建 `/usr/bin/<name>`，安装 hicolor 图标，去掉 `chrome-sandbox` 的 setuid，用 `ldd` 检查依赖。`.desktop` 文件是静态文件，放在 `files/system/usr/share/applications/`。App 的 `.desktop` 注册了 `x-scheme-handler/antigravity`，用于浏览器登录后回调。
 
-升级：在 <https://antigravity.google/download/> 找到新的 Linux x64 tarball，执行 `curl -fsSLO <url> && sha256sum *.tar.gz`，把 `IDE_URL` 和 `IDE_SHA256` 改掉，提交，然后执行 `gh workflow run build.yml`。
+升级：在 <https://antigravity.google/download/> 找到新的 Linux x64 tar.gz，执行 `curl -fsSLO <url> && sha256sum *.tar.gz`，改 recipe 里对应的 `url` 和 `sha256`，提交，然后执行 `gh workflow run build.yml`。App 内置的自动更新写不了只读的 `/usr`，不会生效。
 
-## Antigravity App（Hub）
-
-`files/scripts/antigravity-app.sh` 的做法和 IDE 一样：下载官方 tar.gz（固定 URL 和 sha256），解压到 `/usr/lib/antigravity-app`，安装 `/usr/bin/antigravity-app`、256px 图标（从 tarball 自带的 `icon.ico` 中提取）和 `.desktop` 文件。`.desktop` 文件注册了 `x-scheme-handler/antigravity`，用于浏览器登录后回调 App。
-
-App 内置的自动更新改不了 `/usr`，因此不会生效。升级方式和 IDE 一样：改 `APP_URL` 和 `APP_SHA256`，然后重新云编译。
+再加一个只有 tarball 的应用：在 `apps:` 下加一项，再在 `files/system/usr/share/applications/` 放一个 `<name>.desktop`。
 
 ## ISO
 

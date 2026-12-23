@@ -13,16 +13,35 @@ modules:
 
   # 把 files/system/ 下的内容复制到镜像根目录：files/system/etc/... → /etc/...
   # antigravity-manager 全部由这一步带入：Quadlet (.kube + YAML)、firewalld 服务与 policy、linger 的 tmpfiles 规则
+  # 以及下面两个 tarball 应用的 .desktop 文件（files/system/usr/share/applications/）
   - type: files
     files:
       - source: system
         destination: /
 
-  # Antigravity IDE 与 App（Hub）：下载固定版本 tarball 并校验 sha256，版本号在各自脚本里
-  - type: script
-    scripts:
-      - antigravity-ide.sh
-      - antigravity-app.sh
+  # 上游只提供 tarball 的应用。本地模块 modules/tarball-app/：下载、校验 sha256、装到 /usr/lib/<name>
+  # 升级：从 https://antigravity.google/download/ 取新的 Linux x64 tar.gz 地址，
+  # curl -fsSLO <url> && sha256sum *.tar.gz，改 url 和 sha256
+  - type: tarball-app
+    source: local
+    apps:
+      - name: antigravity-ide # Antigravity IDE 2.10.0
+        url: https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.10.0-5643617398816768/linux-x64/Antigravity%20IDE.tar.gz
+        sha256: f95d60362a342e7a19186825b4dde57d5031eb9d1c820519a967ed2fc824d09d
+        bin: bin/antigravity-ide # VS Code 的 CLI 包装脚本，经符号链接调用时 readlink 回安装目录
+        icon: resources/app/resources/linux/code.png
+        icon-size: 1024
+        ldd-check:
+          - antigravity-ide
+      - name: antigravity-app # Antigravity App（Hub）2.43.0，language_server CL 1051015951
+        url: https://storage.googleapis.com/antigravity-public/antigravity-hub/2.43.0-5263520628080640/linux-x64/Antigravity.tar.gz
+        sha256: 33bbb3033bc1eb97157d122200b7a6bfdf0b5fc50e0e55c5a3eca4b197f3b1f6
+        bin: antigravity-app
+        icon: resources/app.asar.unpacked/icon.ico # tarball 不带 PNG，从 ICO 取 256px 帧
+        icon-size: 256
+        ldd-check:
+          - antigravity-app
+          - resources/bin/language_server
 
   # 构建期执行 systemctl enable，相当于在镜像里预先建好服务的启用链接
   - type: systemd
