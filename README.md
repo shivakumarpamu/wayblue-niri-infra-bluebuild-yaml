@@ -64,7 +64,7 @@ The `latest` tag will automatically point to the latest build. That build will s
 
 SPICE 客户端（virt-manager）和 VM 之间的剪贴板由 `spice-vdagent` 负责，但它只认 X11。niri 下 X11 程序跑在 xwayland-satellite 上，satellite 只在自己的窗口有焦点时才和 Wayland 交换剪贴板，所以 vdagent 和 Wayland 程序之间是断开的。
 
-`files/system/usr/libexec/wl-x11-clipboard-sync` 用 `wl-paste --watch`（data-control 协议，不需要焦点）和 XFIXES 同时监听两边，一边变了就复制到另一边，只同步文本。它作为用户服务 `wl-x11-clipboard-sync.service` 在图形会话里运行，只在有 SPICE 通道的 VM 里启动。
+`files/system/usr/libexec/wl-x11-clipboard-sync` 用 `wl-paste --watch`（data-control 协议，不需要焦点）和 XFIXES 同时监听两边，一边变了就复制到另一边。同步文本和图片（PNG、JPEG、BMP、TIFF，即 spice-vdagent 支持的格式）：来源同时提供文本和图片时只带文本，文件拷贝（`text/uri-list`）不同步。它作为用户服务 `wl-x11-clipboard-sync.service` 在图形会话里运行，只在有 SPICE 通道的 VM 里启动。
 
 ## ISO
 

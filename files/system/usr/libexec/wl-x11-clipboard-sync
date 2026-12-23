@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Keep the Wayland clipboard and the X11 CLIPBOARD selection in sync (text only).
+"""Keep the Wayland clipboard and the X11 CLIPBOARD selection in sync (text or image).
 
 spice-vdagent shares the clipboard with the SPICE client on the host, but it only
 speaks X11. Under niri, X11 clients run on xwayland-satellite, which exchanges the
@@ -10,6 +10,10 @@ never reaches them.
 wl-clipboard uses the data-control protocol, which works without focus. This
 bridge watches both sides and copies a change to the other side. The last value
 seen is remembered so a value copied by the bridge is not copied back.
+
+Only one type is carried per copy: text if the source offers text, otherwise the
+first image type vdagent understands. A copy that offers both (e.g. an office app
+copying cells) arrives as text only.
 """
 import os
 import subprocess
@@ -20,22 +24,26 @@ from Xlib import display
 from Xlib.ext import xfixes
 
 DEVNULL = subprocess.DEVNULL
+# image types spice-vdagent can pass to the host
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/bmp", "image/tiff")
+WL_TEXT = ("text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT")
+X11_TEXT = ("UTF8_STRING", "text/plain;charset=utf-8", "STRING", "TEXT")
 lock = threading.Lock()
 last = None
 
 
-def is_new(data):
+def is_new(value):
     global last
     with lock:
-        if not data or data == last:
+        if not value[1] or value == last:
             return False
-        last = data
+        last = value
         return True
 
 
 def read(cmd):
     try:
-        r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=DEVNULL, timeout=5)
+        r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=DEVNULL, timeout=10)
     except subprocess.TimeoutExpired:
         return None
     return r.stdout if r.returncode == 0 else None
@@ -44,19 +52,36 @@ def read(cmd):
 def write(cmd, data):
     # wl-copy and xclip fork a child that serves the selection, so their output
     # must not be a pipe or run() waits for that child.
-    subprocess.run(cmd, input=data, stdout=DEVNULL, stderr=DEVNULL, timeout=5)
+    subprocess.run(cmd, input=data, stdout=DEVNULL, stderr=DEVNULL, timeout=10)
+
+
+def pick(offered, text_types):
+    """Return (source type, kind) for the best offered type, or None."""
+    for t in text_types:
+        if t in offered:
+            return t, "text"
+    for t in IMAGE_TYPES:
+        if t in offered:
+            return t, t
+    return None
 
 
 def wayland_to_x11():
     # --watch feeds each new value to the command's stdin; drain it, then print one line
     watch = subprocess.Popen(
-        ["wl-paste", "--type", "text", "--watch", "sh", "-c", "cat >/dev/null; echo"],
+        ["wl-paste", "--watch", "sh", "-c", "cat >/dev/null; echo"],
         stdout=subprocess.PIPE,
     )
     for _ in watch.stdout:
-        data = read(["wl-paste", "--no-newline", "--type", "text"])
-        if is_new(data):
-            write(["xclip", "-selection", "clipboard", "-target", "UTF8_STRING", "-in"], data)
+        offered = (read(["wl-paste", "--list-types"]) or b"").decode(errors="replace").split()
+        choice = pick(offered, WL_TEXT)
+        if not choice:
+            continue
+        src, kind = choice
+        data = read(["wl-paste", "--no-newline", "--type", src])
+        if is_new((kind, data)):
+            target = "UTF8_STRING" if kind == "text" else kind
+            write(["xclip", "-selection", "clipboard", "-target", target, "-in"], data)
     raise RuntimeError("wl-paste --watch exited")
 
 
@@ -72,9 +97,16 @@ def x11_to_wayland():
         e = d.next_event()
         if (e.type, e.sub_code) != d.extension_event.SetSelectionOwnerNotify or not e.owner:
             continue
-        data = read(["xclip", "-selection", "clipboard", "-target", "UTF8_STRING", "-out"])
-        if is_new(data):
-            write(["wl-copy", "--type", "text/plain;charset=utf-8"], data)
+        clip = ["xclip", "-selection", "clipboard", "-out", "-target"]
+        offered = (read(clip + ["TARGETS"]) or b"").decode(errors="replace").split()
+        choice = pick(offered, X11_TEXT)
+        if not choice:
+            continue
+        src, kind = choice
+        data = read(clip + [src])
+        if is_new((kind, data)):
+            mime = "text/plain;charset=utf-8" if kind == "text" else kind
+            write(["wl-copy", "--type", mime], data)
 
 
 def run(fn):
