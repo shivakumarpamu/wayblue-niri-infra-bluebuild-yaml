@@ -33,7 +33,7 @@ The `latest` tag will automatically point to the latest build. That build will s
 ## Contents
 
 - Antigravity Tools（RPM）、Antigravity IDE 与 App（tarball，`modules/tarball-app`）。升级：改 `recipes/recipe.yml` 里的 URL / sha256。
-- Fcitx5 + Rime（小鹤双拼，默认简体）。
+- Fcitx5 + Rime（小鹤双拼，默认简体），Dracula 配色主题（`/usr/share/fcitx5/themes/dracula`）。
 - `wl-x11-clipboard-sync`：SPICE 剪贴板与 Wayland 互通。
 - Mesa 重新打包，开启 virtio-intel（`files/scripts/mesa-nctx-*.sh`）。
 
