@@ -18,6 +18,11 @@ modules:
       - source: system
         destination: /
 
+  # Antigravity IDE：下载固定版本 tarball 并校验 sha256，版本号在脚本里
+  - type: script
+    scripts:
+      - antigravity-ide.sh
+
   # 构建期执行 systemctl enable，相当于在镜像里预先建好服务的启用链接
   - type: systemd
     system:

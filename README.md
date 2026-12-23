@@ -65,7 +65,19 @@ systemctl --user reset-failed antigravity-manager
 systemctl --user restart antigravity-manager
 ```
 
-改密钥：`podman secret rm antigravity-manager`，再重复上面的步骤（不用 reset-failed）。
+改密钥：直接再执行一次 `podman kube play`，同名 Secret 会被覆盖，然后执行 `systemctl --user restart antigravity-manager`。
+
+## Antigravity IDE
+
+`files/scripts/antigravity-ide.sh` 在构建时下载官方 tarball（脚本里固定了 URL 和 sha256），解压到 `/usr/lib/antigravity-ide`，并安装 `/usr/bin/antigravity-ide`、图标和 `.desktop` 文件。
+
+升级：在 <https://antigravity.google/download/> 找到新的 Linux x64 tarball，执行 `curl -fsSLO <url> && sha256sum *.tar.gz`，把 `IDE_URL` 和 `IDE_SHA256` 改掉，提交，然后执行 `gh workflow run build.yml`。
+
+Antigravity CLI（`agy`）不在镜像里，以 neurath 身份装在 `~/.local/bin`，它会自己更新：
+
+```bash
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
 
 ## ISO
 
