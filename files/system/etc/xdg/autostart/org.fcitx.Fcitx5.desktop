@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Fcitx 5
+GenericName=Input Method
+Comment=Start Input Method
+Exec=/usr/bin/fcitx5
+Icon=fcitx
+NoDisplay=true
+Terminal=false
+Type=Application
+Categories=System;Utility;
+StartupNotify=false

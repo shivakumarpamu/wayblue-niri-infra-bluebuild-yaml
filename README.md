@@ -46,6 +46,26 @@ The `latest` tag will automatically point to the latest build. That build will s
 
 再加一个只有 tarball 的应用：在 `apps:` 下加一项，再在 `files/system/usr/share/applications/` 放一个 `<name>.desktop`。
 
+## 输入法：Fcitx5 + Rime（小鹤双拼）
+
+`dnf` 模块安装 `fcitx5` 和 `fcitx5-rime`。小鹤双拼方案 `double_pinyin_flypy` 来自 fcitx5-rime 依赖的 `brise`。系统级默认配置：
+
+| 文件 | 作用 |
+|---|---|
+| `files/system/etc/xdg/fcitx5/profile` | 输入法组里只有 rime，默认就是 rime |
+| `files/system/usr/share/rime-data/default.custom.yaml` | 方案列表里只有小鹤双拼 |
+| `files/system/usr/share/rime-data/double_pinyin_flypy.custom.yaml` | 默认输出简体（brise 的词典是繁体） |
+| `files/system/etc/xdg/autostart/org.fcitx.Fcitx5.desktop` | 登录 niri 后自动启动 fcitx5 |
+| `files/system/usr/lib/environment.d/60-fcitx5.conf` | `XMODIFIERS`、`QT_IM_MODULE`；不设 `GTK_IM_MODULE`，GTK 在 Wayland 下走 text-input-v3 |
+
+用户目录 `~/.config/fcitx5/profile`、`~/.local/share/fcitx5/rime/` 下有同名文件时，以用户目录为准。Antigravity IDE 和 App 是 Electron 程序，`/usr/bin/antigravity-*` 会带上 `--enable-wayland-ime --wayland-text-input-version=3` 启动，否则在 Wayland 下打不了中文。Rime 里按 Shift 切换中英文。
+
+## 剪贴板
+
+SPICE 客户端（virt-manager）和 VM 之间的剪贴板由 `spice-vdagent` 负责，但它只认 X11。niri 下 X11 程序跑在 xwayland-satellite 上，satellite 只在自己的窗口有焦点时才和 Wayland 交换剪贴板，所以 vdagent 和 Wayland 程序之间是断开的。
+
+`files/system/usr/libexec/wl-x11-clipboard-sync` 用 `wl-paste --watch`（data-control 协议，不需要焦点）和 XFIXES 同时监听两边，一边变了就复制到另一边，只同步文本。它作为用户服务 `wl-x11-clipboard-sync.service` 在图形会话里运行，只在有 SPICE 通道的 VM 里启动。
+
 ## ISO
 
 If build on Fedora Atomic, you can generate an offline ISO with the instructions available [here](https://blue-build.org/how-to/generate-iso/#_top). These ISOs cannot unfortunately be distributed on GitHub for free due to large sizes, so for public projects something else has to be used for hosting.

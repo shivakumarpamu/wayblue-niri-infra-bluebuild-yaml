@@ -1,0 +1,91 @@
+#!/usr/bin/python3
+"""Keep the Wayland clipboard and the X11 CLIPBOARD selection in sync (text only).
+
+spice-vdagent shares the clipboard with the SPICE client on the host, but it only
+speaks X11. Under niri, X11 clients run on xwayland-satellite, which exchanges the
+clipboard with Wayland only while one of its own windows has keyboard focus.
+vdagent has no window, so it never sees what Wayland apps copy, and what it pastes
+never reaches them.
+
+wl-clipboard uses the data-control protocol, which works without focus. This
+bridge watches both sides and copies a change to the other side. The last value
+seen is remembered so a value copied by the bridge is not copied back.
+"""
+import os
+import subprocess
+import sys
+import threading
+
+from Xlib import display
+from Xlib.ext import xfixes
+
+DEVNULL = subprocess.DEVNULL
+lock = threading.Lock()
+last = None
+
+
+def is_new(data):
+    global last
+    with lock:
+        if not data or data == last:
+            return False
+        last = data
+        return True
+
+
+def read(cmd):
+    try:
+        r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=DEVNULL, timeout=5)
+    except subprocess.TimeoutExpired:
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def write(cmd, data):
+    # wl-copy and xclip fork a child that serves the selection, so their output
+    # must not be a pipe or run() waits for that child.
+    subprocess.run(cmd, input=data, stdout=DEVNULL, stderr=DEVNULL, timeout=5)
+
+
+def wayland_to_x11():
+    # --watch feeds each new value to the command's stdin; drain it, then print one line
+    watch = subprocess.Popen(
+        ["wl-paste", "--type", "text", "--watch", "sh", "-c", "cat >/dev/null; echo"],
+        stdout=subprocess.PIPE,
+    )
+    for _ in watch.stdout:
+        data = read(["wl-paste", "--no-newline", "--type", "text"])
+        if is_new(data):
+            write(["xclip", "-selection", "clipboard", "-target", "UTF8_STRING", "-in"], data)
+    raise RuntimeError("wl-paste --watch exited")
+
+
+def x11_to_wayland():
+    d = display.Display()
+    if not d.has_extension("XFIXES"):
+        raise RuntimeError("X server lacks XFIXES")
+    d.xfixes_query_version()
+    d.xfixes_select_selection_input(
+        d.screen().root, d.get_atom("CLIPBOARD"), xfixes.XFixesSetSelectionOwnerNotifyMask
+    )
+    while True:
+        e = d.next_event()
+        if (e.type, e.sub_code) != d.extension_event.SetSelectionOwnerNotify or not e.owner:
+            continue
+        data = read(["xclip", "-selection", "clipboard", "-target", "UTF8_STRING", "-out"])
+        if is_new(data):
+            write(["wl-copy", "--type", "text/plain;charset=utf-8"], data)
+
+
+def run(fn):
+    try:
+        fn()
+    except Exception as exc:  # let systemd restart the whole bridge
+        print(f"{fn.__name__}: {exc}", file=sys.stderr, flush=True)
+    os._exit(1)
+
+
+if __name__ == "__main__":
+    for fn in (wayland_to_x11, x11_to_wayland):
+        threading.Thread(target=run, args=(fn,), daemon=True).start()
+    threading.Event().wait()

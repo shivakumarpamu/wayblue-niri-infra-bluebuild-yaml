@@ -6,6 +6,7 @@
 #   name              必填，安装到 /usr/lib/<name>，并创建 /usr/bin/<name>
 #   url, sha256       必填，tarball 地址和 sha256
 #   bin               必填，启动程序在 tarball 内的相对路径（去掉顶层目录之后）
+#   args              可选，启动时固定追加的参数列表。有它时 /usr/bin/<name> 是一个 exec 包装脚本，否则是符号链接
 #   icon, icon-size   可选，.png 或 .ico 的相对路径和像素尺寸，装到 hicolor/<size>x<size>/apps/<name>.png
 #   ldd-check         可选，需要用 ldd 检查依赖是否齐全的 ELF 文件相对路径列表
 #   strip-components  可选，默认 1（上游 tarball 都带一层顶层目录）
@@ -43,7 +44,14 @@ for app in "${apps[@]}"; do
   find "$prefix" -type f -perm /6000 -exec chmod ug-s {} +
 
   [ -x "$prefix/$bin" ] || { echo "tarball-app: $prefix/$bin is not executable" >&2; exit 1; }
-  ln -sf "$prefix/$bin" "/usr/bin/$name"
+  mapfile -t args < <(jq -r '.args[]? // empty' <<<"$app")
+  if [ "${#args[@]}" -gt 0 ]; then
+    rm -f "/usr/bin/$name"
+    printf '#!/bin/sh\nexec %q %s "$@"\n' "$prefix/$bin" "$(printf '%q ' "${args[@]}")" >"/usr/bin/$name"
+    chmod 0755 "/usr/bin/$name"
+  else
+    ln -sf "$prefix/$bin" "/usr/bin/$name"
+  fi
 
   if [ -n "$icon" ]; then
     [ -n "$icon_size" ] || { echo "tarball-app: icon-size required with icon for $name" >&2; exit 1; }
