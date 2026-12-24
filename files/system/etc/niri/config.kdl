@@ -1,0 +1,9 @@
+// 系统级 niri 配置。只有 ~/.config/niri/config.kdl 不存在时 niri 才读这里。
+// 基础部分直接引用 niri 包自带的默认配置，随包升级；下面只写差异。
+include "/usr/share/doc/niri/default-config.kdl"
+
+// virt-manager 里的 VM 显示器。宿主不缩放，画面按物理像素给到来宾，缩放在这里做。
+// 实体机上没有这个输出，这一段不起作用。
+output "Virtual-1" {
+    scale 1.5
+}
