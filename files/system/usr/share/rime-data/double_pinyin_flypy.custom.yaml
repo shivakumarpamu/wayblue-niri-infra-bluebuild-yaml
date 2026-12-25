@@ -1,2 +1,6 @@
 patch:
   switches/@2/reset: 1
+  translator/enable_user_dict: true
+  translator/enable_encoder: true
+  translator/encode_commit_history: true
+  translator/enable_sentence: true
