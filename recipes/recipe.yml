@@ -6,19 +6,11 @@ image-version: latest
 labels:
   org.opencontainers.image.revision: ${GITHUB_SHA}
 
-stages:
-  # Mesa with -Dintel-virtio-experimental=true, same version as the base image
-  - name: mesa-nctx
-    from: ghcr.io/wayblueorg/niri:latest
-    modules:
-      - type: script
-        scripts:
-          - mesa-nctx-build.sh
-
 modules:
+  # Mesa with -Dintel-virtio-experimental=true, built by the "mesa" job in build.yml
   - type: copy
-    from: mesa-nctx
-    src: /out/
+    from: ghcr.io/shivakumarpamu/mesa-nctx:current
+    src: /rpms/
     dest: /var/tmp/mesa-nctx/
   - type: script
     scripts:

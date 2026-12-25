@@ -6,8 +6,65 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
   cancel-in-progress: true
 jobs:
+  # 开了 native context 的 Mesa，单独做成镜像 ghcr.io/<owner>/mesa-nctx:<版本>-<release>-<脚本哈希>。
+  # 只有 Mesa 版本或 ci/mesa-nctx-build.sh 变了才重新编译（约 20 分钟），其余时候直接复用。
+  # 每次都把 :current 指向本次要用的那个，主镜像从 :current 复制 RPM。
+  mesa:
+    name: Mesa (native context)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      BASE: ghcr.io/wayblueorg/niri:latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Log in to ghcr
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Resolve Mesa version
+        id: resolve
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mesa-nctx"
+          docker pull -q "$BASE"
+          out=$(docker run --rm -v "$PWD/ci:/ci:ro" --entrypoint bash "$BASE" /ci/mesa-nctx-build.sh resolve)
+          read -r ver rel <<<"$out"
+          tag="${ver}-${rel}-$(sha256sum ci/mesa-nctx-build.sh | cut -c1-8)"
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if docker manifest inspect "$repo:$tag" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "reuse $repo:$tag"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "build $repo:$tag"
+          fi
+
+      - name: Build and push Mesa
+        if: steps.resolve.outputs.exists != 'true'
+        env:
+          IMAGE: ${{ steps.resolve.outputs.repo }}:${{ steps.resolve.outputs.tag }}
+        run: |
+          # 编译要十几 GB，先腾出 runner 上用不到的工具链
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+          mkdir -p out
+          docker run --rm -v "$PWD/ci:/ci:ro" -v "$PWD/out:/out" --entrypoint bash "$BASE" /ci/mesa-nctx-build.sh build
+          printf 'FROM scratch\nLABEL org.opencontainers.image.source=%s\nCOPY *.rpm /rpms/\n' \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" > out/Dockerfile
+          docker build -t "$IMAGE" out
+          docker push "$IMAGE"
+
+      - name: Point :current at this build
+        run: >-
+          docker buildx imagetools create
+          -t "${{ steps.resolve.outputs.repo }}:current"
+          "${{ steps.resolve.outputs.repo }}:${{ steps.resolve.outputs.tag }}"
+
   bluebuild:
     name: Build Custom Image
+    needs: mesa
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -20,6 +77,10 @@ jobs:
           # !! Add your recipes here
           - recipe.yml
     steps:
+      # mesa-nctx 新建时默认是私有包，COPY --from 拉它要先登录
+      - name: Log in to ghcr
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
       # the build is fully handled by the reusable github action
       - name: Build Custom Image
         uses: blue-build/github-action@v1.13
@@ -32,8 +93,7 @@ jobs:
           # enabled by default, disable if your image is small and you want faster builds
           maximize_build_space: true
 
-          # 层缓存推到 ghcr 的 <tag>-cache，下次用 --cache-from 复用：基础镜像不变时
-          # Mesa 编译和没改动的模块都直接命中。基础镜像一更新，缓存整体失效。
+          # 层缓存推到 ghcr 的 <tag>-cache，下次用 --cache-from 复用。基础镜像一更新，缓存整体失效。
           # 不开 build_chunked_oci：BlueBuild（v0.9.43）在分块模式下强制 squash，
           # 不传 cache-from/cache-to，两者不能同时生效。
           use_cache: true

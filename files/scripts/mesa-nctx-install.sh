@@ -5,7 +5,7 @@ set -euo pipefail
 src=/var/tmp/mesa-nctx
 srpm=$(rpm -q --qf '%{SOURCERPM}' mesa-dri-drivers)
 
-# The rebuild may be newer than the base mesa (see mesa-nctx-build.sh), so match by name.
+# The rebuild may be newer than the base mesa (see ci/mesa-nctx-build.sh), so match by name.
 # [0-9] after the name keeps mesa-libEGL from matching mesa-libEGL-devel.
 pkgs=()
 while read -r name; do

@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Rebuild the base image's mesa SRPM with -Dintel-virtio-experimental=true into /out.
+# Rebuild mesa with -Dintel-virtio-experimental=true. Runs inside the wayblue base image
+# (see .github/workflows/build.yml, job "mesa").
+#   resolve   print "<version> <release>" of the SRPM that would be rebuilt
+#   build     rebuild it into /out
 set -euo pipefail
 
-nevr=$(rpm -q --qf '%{VERSION} %{RELEASE} %{VENDOR}\n' mesa-dri-drivers)
-read -r ver rel vendor <<<"$nevr"
+mode=${1:?usage: mesa-nctx-build.sh resolve|build}
+
+read -r ver rel vendor < <(rpm -q --qf '%{VERSION} %{RELEASE} %{VENDOR}\n' mesa-dri-drivers)
 fedora=$(rpm -E %fedora)
 dist=$(rpm -E %dist)
-echo "base image mesa ${ver}-${rel} from ${vendor}"
+echo "base image mesa ${ver}-${rel} from ${vendor}" >&2
 
 case "$vendor" in
     negativo17.org)
@@ -19,13 +23,19 @@ case "$vendor" in
                 --arch=src --latest-limit=1 --qf '%{version} %{release}\n' mesa)
             [ -n "${ver:-}" ] || { echo "no mesa SRPM in $n17" >&2; exit 1; }
             url="${n17}/mesa-${ver}-${rel}.src.rpm"
-            echo "base SRPM no longer published; using newest negativo17 mesa ${ver}-${rel}"
+            echo "base SRPM no longer published; using newest negativo17 mesa ${ver}-${rel}" >&2
         fi
         ;;
     "Fedora Project") url="https://kojipkgs.fedoraproject.org/packages/mesa/${ver}/${rel}/src/mesa-${ver}-${rel}.src.rpm" ;;
     *) echo "unknown mesa vendor: $vendor" >&2; exit 1 ;;
 esac
 srpm="mesa-${ver}-${rel}.src.rpm"
+
+case "$mode" in
+    resolve) echo "$ver $rel"; exit 0 ;;
+    build) ;;
+    *) echo "unknown mode: $mode" >&2; exit 1 ;;
+esac
 
 work=/tmp/mesa-nctx
 mkdir -p "$work" /out
