@@ -41,13 +41,19 @@ jobs:
             echo "build $repo:$tag"
           fi
 
+      # 和 BlueBuild 的 maximize_build_space 用同一个 action、同一个阈值。
+      # 这个 job 不经过 BlueBuild，享受不到它的腾空间，只在需要编译时跑。
+      - name: Maximize build space
+        if: steps.resolve.outputs.exists != 'true'
+        uses: hastd/free-disk-space@68572aeaadb7f76bd408246328e95926323402b5 # v0.1.2
+        with:
+          skip-if-available: "80G"
+
       - name: Build and push Mesa
         if: steps.resolve.outputs.exists != 'true'
         env:
           IMAGE: ${{ steps.resolve.outputs.repo }}:${{ steps.resolve.outputs.tag }}
         run: |
-          # 编译要十几 GB，先腾出 runner 上用不到的工具链
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
           mkdir -p out
           docker run --rm -v "$PWD/ci:/ci:ro" -v "$PWD/out:/out" --entrypoint bash "$BASE" /ci/mesa-nctx-build.sh build
