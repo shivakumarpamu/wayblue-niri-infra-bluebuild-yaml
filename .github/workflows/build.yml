@@ -18,7 +18,7 @@ jobs:
     env:
       BASE: ghcr.io/wayblueorg/niri:latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Log in to ghcr
         run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
